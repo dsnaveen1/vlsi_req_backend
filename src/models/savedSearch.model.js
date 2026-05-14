@@ -6,7 +6,7 @@ class SavedSearch extends Model {}
 SavedSearch.init(
   {
     recruiterId: {
-      type: DataTypes.INTEGER.UNSIGNED,
+      type: DataTypes.INTEGER,
       allowNull: false
     },
     searchQuery: {

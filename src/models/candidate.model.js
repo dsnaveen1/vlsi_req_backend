@@ -6,7 +6,7 @@ class Candidate extends Model {}
 Candidate.init(
   {
     userId: {
-      type: DataTypes.INTEGER.UNSIGNED,
+      type: DataTypes.INTEGER,
       allowNull: false,
       unique: true
     },
@@ -30,11 +30,13 @@ Candidate.init(
     },
     currentCTC: {
       type: DataTypes.DECIMAL(10, 2),
-      allowNull: true
+      allowNull: true,
+      field: 'current_ctc'
     },
     expectedCTC: {
       type: DataTypes.DECIMAL(10, 2),
-      allowNull: true
+      allowNull: true,
+      field: 'expected_ctc'
     },
     noticePeriod: {
       type: DataTypes.STRING(50),
@@ -73,7 +75,8 @@ Candidate.init(
     aiScore: {
       type: DataTypes.DECIMAL(5, 2),
       allowNull: true,
-      defaultValue: 0
+      defaultValue: 0,
+      field: 'ai_score'
     },
     parsedResumeData: {
       type: DataTypes.JSON,

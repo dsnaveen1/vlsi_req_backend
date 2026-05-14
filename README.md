@@ -1,11 +1,11 @@
 # VLSI Semiconductor AI Recruitment Platform Backend
 
-Production-grade Node.js backend for a SaaS-style VLSI recruitment platform with JWT auth, role-based access, AI-ready resume search, ATS pipeline support, and Sequelize/MySQL persistence.
+Production-grade Node.js backend for a SaaS-style VLSI recruitment platform with JWT auth, role-based access, AI-ready resume search, ATS pipeline support, and Sequelize/PostgreSQL persistence.
 
 ## Stack
 - Node.js
 - Express.js
-- MySQL
+- PostgreSQL
 - Sequelize ORM
 - JWT authentication
 - bcrypt
@@ -20,7 +20,7 @@ Production-grade Node.js backend for a SaaS-style VLSI recruitment platform with
 
 ## Setup
 1. Install dependencies.
-2. Create the MySQL database `vlsi_recruits`.
+2. Create the PostgreSQL database `vlsi_recruits`.
 3. Configure `.env`.
 4. Run the backend with `npm run dev`.
 

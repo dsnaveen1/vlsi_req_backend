@@ -18,13 +18,21 @@ const sendEmail = async ({ to, subject, html, text }) => {
     return { skipped: true };
   }
 
-  return transporter.sendMail({
-    from: config.email.user,
-    to,
-    subject,
-    html,
-    text
-  });
+  try {
+    return await transporter.sendMail({
+      from: config.email.user,
+      to,
+      subject,
+      html,
+      text
+    });
+  } catch (error) {
+    logger.error('Email send failed: %s', error.message);
+    return {
+      skipped: true,
+      reason: error.message
+    };
+  }
 };
 
 module.exports = { sendEmail };

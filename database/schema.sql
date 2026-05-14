@@ -1,172 +1,211 @@
+DO $$ BEGIN
+  CREATE TYPE role_enum AS ENUM ('candidate', 'recruiter', 'admin');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE user_status_enum AS ENUM ('active', 'inactive', 'suspended');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE company_type_enum AS ENUM ('Product', 'Service', 'Startup');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE job_status_enum AS ENUM ('draft', 'published', 'paused', 'closed');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+  CREATE TYPE application_status_enum AS ENUM ('Applied', 'AI Shortlisted', 'Screening', 'Interview', 'Offer', 'Joined', 'Rejected');
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
 CREATE TABLE IF NOT EXISTS users (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id BIGSERIAL PRIMARY KEY,
   full_name VARCHAR(150) NOT NULL,
   email VARCHAR(191) NOT NULL UNIQUE,
   password VARCHAR(255) NOT NULL,
-  role ENUM('candidate', 'recruiter', 'admin') NOT NULL,
-  phone VARCHAR(20) NULL,
-  status ENUM('active', 'inactive', 'suspended') NOT NULL DEFAULT 'active',
-  email_verified TINYINT(1) NOT NULL DEFAULT 0,
-  refresh_token TEXT NULL,
-  password_reset_token VARCHAR(255) NULL,
-  password_reset_expires_at DATETIME NULL,
-  verification_token VARCHAR(255) NULL,
-  verification_token_expires_at DATETIME NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  INDEX idx_users_role_status (role, status),
-  INDEX idx_users_email_verified (email_verified)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  role role_enum NOT NULL,
+  phone VARCHAR(20),
+  status user_status_enum NOT NULL DEFAULT 'active',
+  email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+  refresh_token TEXT,
+  password_reset_token VARCHAR(255),
+  password_reset_expires_at TIMESTAMPTZ,
+  verification_token VARCHAR(255),
+  verification_token_expires_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_users_role_status ON users (role, status);
+CREATE INDEX IF NOT EXISTS idx_users_email_verified ON users (email_verified);
 
 CREATE TABLE IF NOT EXISTS companies (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id BIGSERIAL PRIMARY KEY,
   company_name VARCHAR(191) NOT NULL,
-  company_type ENUM('Product', 'Service', 'Startup') NOT NULL DEFAULT 'Product',
-  website VARCHAR(255) NULL,
-  location VARCHAR(150) NULL,
-  logo_url VARCHAR(500) NULL,
-  about TEXT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  INDEX idx_companies_type_location (company_type, location)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  company_type company_type_enum NOT NULL DEFAULT 'Product',
+  website VARCHAR(255),
+  location VARCHAR(150),
+  logo_url VARCHAR(500),
+  about TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_companies_type_location ON companies (company_type, location);
 
 CREATE TABLE IF NOT EXISTS candidates (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  user_id BIGINT UNSIGNED NOT NULL UNIQUE,
-  current_company VARCHAR(150) NULL,
-  designation VARCHAR(150) NULL,
-  total_experience DECIMAL(4,1) NULL DEFAULT 0,
-  relevant_experience DECIMAL(4,1) NULL DEFAULT 0,
-  current_ctc DECIMAL(10,2) NULL,
-  expected_ctc DECIMAL(10,2) NULL,
-  notice_period VARCHAR(50) NULL,
-  preferred_location VARCHAR(150) NULL,
-  skills JSON NULL,
-  education JSON NULL,
-  resume_url VARCHAR(500) NULL,
-  linkedin_url VARCHAR(255) NULL,
-  github_url VARCHAR(255) NULL,
-  portfolio_url VARCHAR(255) NULL,
-  ai_score DECIMAL(5,2) NULL DEFAULT 0,
-  parsed_resume_data JSON NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_candidates_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  INDEX idx_candidates_location_experience (preferred_location, total_experience),
-  INDEX idx_candidates_ctc_notice (expected_ctc, notice_period)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  current_company VARCHAR(150),
+  designation VARCHAR(150),
+  total_experience NUMERIC(4,1) DEFAULT 0,
+  relevant_experience NUMERIC(4,1) DEFAULT 0,
+  current_ctc NUMERIC(10,2),
+  expected_ctc NUMERIC(10,2),
+  notice_period VARCHAR(50),
+  preferred_location VARCHAR(150),
+  skills JSONB,
+  education JSONB,
+  resume_url VARCHAR(500),
+  linkedin_url VARCHAR(255),
+  github_url VARCHAR(255),
+  portfolio_url VARCHAR(255),
+  ai_score NUMERIC(5,2) DEFAULT 0,
+  parsed_resume_data JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_candidates_location_experience ON candidates (preferred_location, total_experience);
+CREATE INDEX IF NOT EXISTS idx_candidates_ctc_notice ON candidates (expected_ctc, notice_period);
 
 CREATE TABLE IF NOT EXISTS recruiters (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  user_id BIGINT UNSIGNED NOT NULL UNIQUE,
-  company_id BIGINT UNSIGNED NOT NULL,
-  designation VARCHAR(150) NULL,
-  official_email VARCHAR(191) NULL,
-  subscription_plan VARCHAR(80) NULL DEFAULT 'free',
-  trial_status VARCHAR(50) NULL DEFAULT 'active',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_recruiters_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  CONSTRAINT fk_recruiters_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE,
-  INDEX idx_recruiters_company (company_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  id BIGSERIAL PRIMARY KEY,
+  user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  company_id BIGINT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  designation VARCHAR(150),
+  official_email VARCHAR(191),
+  subscription_plan VARCHAR(80) DEFAULT 'free',
+  trial_status VARCHAR(50) DEFAULT 'active',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_recruiters_company ON recruiters (company_id);
 
 CREATE TABLE IF NOT EXISTS jobs (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id BIGSERIAL PRIMARY KEY,
   title VARCHAR(191) NOT NULL,
-  company_id BIGINT UNSIGNED NOT NULL,
-  recruiter_id BIGINT UNSIGNED NOT NULL,
+  company_id BIGINT NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+  recruiter_id BIGINT NOT NULL REFERENCES recruiters(id) ON DELETE CASCADE,
   location VARCHAR(150) NOT NULL,
   experience_required VARCHAR(50) NOT NULL,
-  ctc_min DECIMAL(10,2) NULL,
-  ctc_max DECIMAL(10,2) NULL,
-  required_skills JSON NULL,
+  ctc_min NUMERIC(10,2),
+  ctc_max NUMERIC(10,2),
+  required_skills JSONB,
   description TEXT NOT NULL,
   employment_type VARCHAR(80) NOT NULL,
-  status ENUM('draft', 'published', 'paused', 'closed') NOT NULL DEFAULT 'published',
-  ai_keywords JSON NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_jobs_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE CASCADE,
-  CONSTRAINT fk_jobs_recruiter FOREIGN KEY (recruiter_id) REFERENCES recruiters(id) ON DELETE CASCADE,
-  INDEX idx_jobs_company_status (company_id, status),
-  INDEX idx_jobs_location_status (location, status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  status job_status_enum NOT NULL DEFAULT 'published',
+  ai_keywords JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_jobs_company_status ON jobs (company_id, status);
+CREATE INDEX IF NOT EXISTS idx_jobs_location_status ON jobs (location, status);
 
 CREATE TABLE IF NOT EXISTS resumes (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  candidate_id BIGINT UNSIGNED NOT NULL,
+  id BIGSERIAL PRIMARY KEY,
+  candidate_id BIGINT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
   file_name VARCHAR(255) NOT NULL,
   original_name VARCHAR(255) NOT NULL,
   file_url VARCHAR(500) NOT NULL,
   mime_type VARCHAR(100) NOT NULL,
-  parsed_data JSON NULL,
+  parsed_data JSONB,
   status VARCHAR(50) NOT NULL DEFAULT 'uploaded',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_resumes_candidate FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
-  INDEX idx_resumes_candidate_created (candidate_id, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_resumes_candidate_created ON resumes (candidate_id, created_at);
 
 CREATE TABLE IF NOT EXISTS applications (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  candidate_id BIGINT UNSIGNED NOT NULL,
-  job_id BIGINT UNSIGNED NOT NULL,
-  status ENUM('Applied', 'AI Shortlisted', 'Screening', 'Interview', 'Offer', 'Joined', 'Rejected') NOT NULL DEFAULT 'Applied',
-  applied_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  recruiter_feedback TEXT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_applications_candidate FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
-  CONSTRAINT fk_applications_job FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE,
-  UNIQUE KEY uq_application_candidate_job (candidate_id, job_id),
-  INDEX idx_applications_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  id BIGSERIAL PRIMARY KEY,
+  candidate_id BIGINT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+  job_id BIGINT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  status application_status_enum NOT NULL DEFAULT 'Applied',
+  applied_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  recruiter_feedback TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_application_candidate_job UNIQUE (candidate_id, job_id)
+);
+CREATE INDEX IF NOT EXISTS idx_applications_status ON applications (status);
 
 CREATE TABLE IF NOT EXISTS saved_searches (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  recruiter_id BIGINT UNSIGNED NOT NULL,
+  id BIGSERIAL PRIMARY KEY,
+  recruiter_id BIGINT NOT NULL REFERENCES recruiters(id) ON DELETE CASCADE,
   search_query VARCHAR(255) NOT NULL,
-  filters JSON NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_saved_searches_recruiter FOREIGN KEY (recruiter_id) REFERENCES recruiters(id) ON DELETE CASCADE,
-  INDEX idx_saved_searches_recruiter_created (recruiter_id, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  filters JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_saved_searches_recruiter_created ON saved_searches (recruiter_id, created_at);
 
 CREATE TABLE IF NOT EXISTS ats_pipeline (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  candidate_id BIGINT UNSIGNED NOT NULL,
-  recruiter_id BIGINT UNSIGNED NOT NULL,
+  id BIGSERIAL PRIMARY KEY,
+  candidate_id BIGINT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+  recruiter_id BIGINT NOT NULL REFERENCES recruiters(id) ON DELETE CASCADE,
   stage VARCHAR(100) NOT NULL DEFAULT 'New',
-  notes TEXT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_ats_candidate FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE CASCADE,
-  CONSTRAINT fk_ats_recruiter FOREIGN KEY (recruiter_id) REFERENCES recruiters(id) ON DELETE CASCADE,
-  INDEX idx_ats_stage (stage)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  notes TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_ats_stage ON ats_pipeline (stage);
 
 CREATE TABLE IF NOT EXISTS analytics (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  recruiter_id BIGINT UNSIGNED NOT NULL,
+  id BIGSERIAL PRIMARY KEY,
+  recruiter_id BIGINT NOT NULL REFERENCES recruiters(id) ON DELETE CASCADE,
   metric_type VARCHAR(100) NOT NULL,
-  metric_value DECIMAL(12,2) NOT NULL DEFAULT 0,
-  metadata JSON NULL,
-  tracked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  CONSTRAINT fk_analytics_recruiter FOREIGN KEY (recruiter_id) REFERENCES recruiters(id) ON DELETE CASCADE,
-  INDEX idx_analytics_recruiter_metric (recruiter_id, metric_type)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  metric_value NUMERIC(12,2) NOT NULL DEFAULT 0,
+  metadata JSONB,
+  tracked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_analytics_recruiter_metric ON analytics (recruiter_id, metric_type);
+
+DO $$
+DECLARE
+  table_name TEXT;
+BEGIN
+  FOR table_name IN
+    SELECT unnest(ARRAY[
+      'users',
+      'companies',
+      'candidates',
+      'recruiters',
+      'jobs',
+      'resumes',
+      'applications',
+      'saved_searches',
+      'ats_pipeline',
+      'analytics'
+    ])
+  LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS trg_%I_updated_at ON %I', table_name, table_name);
+    EXECUTE format('CREATE TRIGGER trg_%I_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION set_updated_at()', table_name, table_name);
+  END LOOP;
+END $$;

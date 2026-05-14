@@ -5,7 +5,7 @@ const logger = require('./logger');
 const sequelize = new Sequelize(config.db.name, config.db.user, config.db.password, {
   host: config.db.host,
   port: config.db.port,
-  dialect: 'mysql',
+  dialect: 'postgres',
   logging: (message) => logger.debug(message),
   define: {
     underscored: true,
@@ -22,7 +22,7 @@ const sequelize = new Sequelize(config.db.name, config.db.user, config.db.passwo
 
 const connectDB = async () => {
   await sequelize.authenticate();
-  logger.info('MySQL connection established');
+  logger.info('PostgreSQL connection established');
 };
 
 module.exports = { sequelize, connectDB };

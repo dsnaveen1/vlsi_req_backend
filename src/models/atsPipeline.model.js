@@ -6,11 +6,11 @@ class AtsPipeline extends Model {}
 AtsPipeline.init(
   {
     candidateId: {
-      type: DataTypes.INTEGER.UNSIGNED,
+      type: DataTypes.INTEGER,
       allowNull: false
     },
     recruiterId: {
-      type: DataTypes.INTEGER.UNSIGNED,
+      type: DataTypes.INTEGER,
       allowNull: false
     },
     stage: {

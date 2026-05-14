@@ -6,7 +6,7 @@ class Analytics extends Model {}
 Analytics.init(
   {
     recruiterId: {
-      type: DataTypes.INTEGER.UNSIGNED,
+      type: DataTypes.INTEGER,
       allowNull: false
     },
     metricType: {

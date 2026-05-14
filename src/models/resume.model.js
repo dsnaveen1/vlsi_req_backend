@@ -6,7 +6,7 @@ class Resume extends Model {}
 Resume.init(
   {
     candidateId: {
-      type: DataTypes.INTEGER.UNSIGNED,
+      type: DataTypes.INTEGER,
       allowNull: false
     },
     fileName: {
